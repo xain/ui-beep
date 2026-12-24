@@ -4,23 +4,15 @@ English | [中文](README.zh.md)
 
 **dsh-beep** — an agent-heartbeat sonification plugin for the DeepSeek Harness Web surface. It plays three procedural Web-Audio tones as a subtle, non-intrusive heartbeat that tells you what the agents on this page are doing without watching the screen:
 
-> **Requires DSH ≥ 0.1.7.** That release replaced the `settingsScope` service (and
-> the `settings.yaml` document behind it) with profile-backed configuration forms,
-> where a plugin's settings ARE its cordis `Config`. Versions 0.5.0+ use that seam
-> (`configForms` in the browser, a `.volatile()` Config schema on the host);
-> 0.4.x and earlier fail to activate on 0.1.7+.
+> **Requires DSH 0.3.0-rc.4+ (0.3 line).** `engines.dsh` is `^0.3.0-rc.4`; the DSH peers
+> are `>=0.1.7-rc.2 <0.4`. DSH 0.3 removed `connection.requestRejection` (the routes now
+> use WebServer's default `required` admission), and Cordis requires a service to be
+> declared before use, so the Client `inject` list now names `uiSession.sessionStatus`.
 >
-> The requirement is declared in `peerDependencies` — the DSH packages this plugin
-> actually reads at runtime, plus `cordis` — so an incompatible harness shows up as
-> a peer warning at install time instead of a plugin that silently never activates.
-> (The browser module-table seeds `dsh-client-store`, `dsh-client-ui-slots` and
-> `dsh-client-ui-primitives` are deliberately *not* declared: they are injected by
-> the web app at runtime and do not resolve from a profile's `node_modules`.)
->
-> ⚠️ **Semver prerelease caveat.** `^0.1.7-rc.2` matches `0.1.7-rc.x` and the final
-> `0.1.7`, but **not** a future `0.1.8-rc.x`: semver only lets a prerelease in a
-> range match versions with the same `major.minor.patch` tuple. This range needs
-> widening whenever DSH publishes a new prerelease tuple.
+> `engines.dsh` is the compatibility gate when present (DSH then ignores the DSH peers).
+> The browser module-table seeds `dsh-client-store`, `dsh-client-ui-slots` and
+> `dsh-client-ui-primitives` are deliberately *not* declared: the web app injects them
+> at runtime and they do not resolve from a profile's `node_modules`.
 
 > This package is a standalone, publishable fork of the `ui-beep` plugin from the
 > [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) repository
@@ -145,6 +137,21 @@ nominal full scale; the stretch past it is the user's own headroom — the plugi
 caps nothing, so anyone who raises a slider decides for themselves how loud the
 beeps are (values above full scale may clip). The defaults stay conservative so a
 first-time user is not startled.
+
+### Presets
+
+The Settings → 提示音 page has a **Presets** block. A preset stores the three voice gains
+and their custom audio paths; applying one writes the gains to this browser and the paths
+to the Host. Saving under an existing name overwrites it, and Delete asks first. A preset
+does not include the master volume or the enabled/mute switch. Presets live in the Host
+Config's `presets` field, so every browser of the profile sees the same list.
+
+One default preset ships with the plugin: **游戏对讲机**. It uses the embedded
+`assets/presets/game-walkie-talkie/SFX_UI_Tick_8Bit_01.wav` (tick, 29 %),
+the synthesized working hum (0 %) and
+`assets/presets/game-walkie-talkie/SFX_UI_Notify_Radio_01.wav` (chime, 100 %).
+Audio paths may be `bundle:<path relative to the plugin root>` for an asset inside the
+package, or an absolute user path. Saving or deleting a preset replaces this default.
 
 > **Internal cadence is not configurable.** The heartbeat period (4 s), the
 > re-chime delays (10 s / 30 s) and the streaming-pause window (1.5 s) are
