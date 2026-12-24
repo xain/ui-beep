@@ -36,8 +36,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { BoundActions } from '@deepseek-ai/dsh-client-ui-slots'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import {
-  BEEP_SETTINGS_NAMESPACE, BEEP_SETTINGS_DEFAULTS,
-  type BeepSettings,
+  BEEP_SETTINGS_NAMESPACE, BEEP_SETTINGS_DEFAULTS, PRESETS_FIELD, PRESET_NAME_MAX,
+  type BeepPreset, type BeepSettings,
 } from '../beep-settings.ts'
 import { BeepAudio, type BeepVoice } from './audio.ts'
 import { watchBeepState } from './watch.ts'
@@ -53,7 +53,7 @@ import { en, zh, type BeepKey } from './locales.ts'
  *  Conversation assembly the beep watcher reads, the settings form seam, the
  *  slot registry, and the locale service. */
 export const inject = [
-  'sessions', 'uiSession', 'uiConversation', 'slots', 'locale', 'configForms',
+  'sessions', 'uiSession', 'uiSession.sessionStatus', 'uiConversation', 'slots', 'locale', 'configForms',
 ]
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -142,6 +142,66 @@ export function apply(ctx: Context): void {
   // this also seeds the engine when a section exists.
   sync()
 
+  // ── named presets (Host-owned) ──────────────────────────────────────────
+  // A preset captures the three voice gains and their custom audio choices.
+  // It deliberately leaves the master gain and the enable/mute switch alone,
+  // so switching schemes cannot change overall loudness or mute the plugin.
+  const accentFields = {
+    tick: { volume: 'tickVolume', path: 'tickPath' },
+    hum: { volume: 'humVolume', path: 'humPath' },
+    chime: { volume: 'chimeVolume', path: 'chimePath' },
+  } as const
+
+  const readPresets = (): readonly BeepPreset[] =>
+    host.getSnapshot().value?.presets ?? []
+
+  const applyPreset = (name: string): void => {
+    const preset = readPresets().find(candidate => candidate.name === name)
+    if (preset === undefined) return
+    // Gains are per-browser preferences; the shared store applies and mirrors them.
+    localBeep.set('tickVolume', preset.tickVolume)
+    localBeep.set('humVolume', preset.humVolume)
+    localBeep.set('chimeVolume', preset.chimeVolume)
+    // Audio paths are Host-owned: write or clear the three Host fields.
+    for (const voice of ['tick', 'hum', 'chime'] as const) {
+      const fields = accentFields[voice]
+      const next = preset[fields.path]
+      if (next === undefined) {
+        if (hostDefaults[fields.path] !== undefined) void host.unset(fields.path)
+      } else if (hostDefaults[fields.path] !== next) {
+        void host.set(fields.path, next)
+      }
+    }
+  }
+
+  const savePreset = (rawName: string): void => {
+    const name = rawName.trim().slice(0, PRESET_NAME_MAX)
+    if (name.length === 0) return
+    const settings = effective()
+    const section = host.getSnapshot().value
+    const preset: BeepPreset = {
+      name,
+      tickVolume: settings.tickVolume,
+      humVolume: settings.humVolume,
+      chimeVolume: settings.chimeVolume,
+      ...(section?.tickPath === undefined ? {} : { tickPath: section.tickPath }),
+      ...(section?.humPath === undefined ? {} : { humPath: section.humPath }),
+      ...(section?.chimePath === undefined ? {} : { chimePath: section.chimePath }),
+    }
+    const existing = readPresets()
+    // A same-named preset is overwritten with the current settings.
+    const next = existing.some(candidate => candidate.name === name)
+      ? existing.map(candidate => candidate.name === name ? preset : candidate)
+      : [...existing, preset]
+    void host.set(PRESETS_FIELD, next)
+  }
+
+  const deletePreset = (name: string): void => {
+    const existing = readPresets()
+    if (!existing.some(candidate => candidate.name === name)) return
+    void host.set(PRESETS_FIELD, existing.filter(candidate => candidate.name !== name))
+  }
+
   // ── state watcher ───────────────────────────────────────────────────────
   // The watcher always runs; the engine's enabled gate (driven by the
   // settings section) decides audibility, so toggling the switch mid-session
@@ -186,6 +246,9 @@ export function apply(ctx: Context): void {
         if (path === undefined) void host.unset(field)
         else void host.set(field, path)
       },
+      applyPreset,
+      savePreset,
+      deletePreset,
     }
   }
   ctx.slots.inject('settings.section', () => ctx.slots.register({

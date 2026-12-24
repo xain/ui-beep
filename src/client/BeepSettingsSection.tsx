@@ -11,6 +11,7 @@ import type {
   InjectFace, PropsLocale, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BeepVoice } from './audio.ts'
+import { BUNDLED_AUDIO_PREFIX, PRESET_NAME_MAX } from '../beep-settings.ts'
 import type { BeepKey } from './locales.ts'
 import type { createBeepSettingsRowStore } from './settings-store.ts'
 import { AudioFileBrowser } from './AudioFileBrowser.tsx'
@@ -27,6 +28,12 @@ export interface BeepSettingsSectionInjected {
   preview: (voice: BeepVoice) => void
   /** Set one voice's custom audio path (undefined restores the built-in tone). */
   setCustomAudio: (voice: BeepVoice, path: string | undefined) => void
+  /** Switch to a saved preset: apply its three voice gains and audio paths. */
+  applyPreset: (name: string) => void
+  /** Save the current three-voice settings under a name (same name overwrites). */
+  savePreset: (name: string) => void
+  /** Delete one named preset. */
+  deletePreset: (name: string) => void
 }
 
 /** Full component props: runtime share + store share + locale seat + injected face. */
@@ -64,10 +71,41 @@ const VOICE_ROWS: readonly {
  * @param props - composed slot props.
  * @returns the section element tree.
  */
-export function BeepSettingsSection({ t, useStore, setEnabled, setVolume, preview, setCustomAudio }: BeepSettingsSectionProps) {
+export function BeepSettingsSection({
+  t, useStore, setEnabled, setVolume, preview, setCustomAudio,
+  applyPreset, savePreset, deletePreset,
+}: BeepSettingsSectionProps) {
   const state = useStore(s => s)
   const writable = state.ready && state.writable
   const [pickingVoice, setPickingVoice] = useState<BeepVoice | undefined>(undefined)
+  const [pickedPreset, setPickedPreset] = useState('')
+  const [presetName, setPresetName] = useState('')
+  const presets = state.presets
+  // Fall back to the first preset when the picked name disappeared (deleted,
+  // or replaced by a fresh Host snapshot).
+  const activePreset = presets.some(preset => preset.name === pickedPreset)
+    ? pickedPreset
+    : (presets[0]?.name ?? '')
+  const savePresetFromInput = (): void => {
+    const name = presetName.trim()
+    if (name.length === 0) return
+    savePreset?.(name)
+    setPresetName('')
+    setPickedPreset(name)
+  }
+  const deleteActivePreset = (): void => {
+    if (activePreset === '') return
+    if (!window.confirm(`${t('presets.deleteConfirm')}「${activePreset}」？`)) return
+    deletePreset?.(activePreset)
+    setPickedPreset('')
+  }
+  // A bundled preset points at an asset inside the plugin; show its file name
+  // with a "Built-in" badge instead of the raw `bundle:` token.
+  const displayPath = (path: string): string => {
+    if (!path.startsWith(BUNDLED_AUDIO_PREFIX)) return path
+    const relative = path.slice(BUNDLED_AUDIO_PREFIX.length)
+    return `${t('custom.bundled')} · ${relative.slice(relative.lastIndexOf('/') + 1)}`
+  }
   const voiceVolume = (voice: BeepVoice): number =>
     voice === 'tick' ? state.tickVolume : voice === 'hum' ? state.humVolume : state.chimeVolume
   const voicePath = (voice: BeepVoice): string | undefined =>
@@ -77,6 +115,66 @@ export function BeepSettingsSection({ t, useStore, setEnabled, setVolume, previe
     <div className={css.section}>
       <h2 className={css.heading}>{t('title')}</h2>
       <p className={css.intro}>{t('intro')}</p>
+      {/* Named presets: one click applies a saved three-voice scheme. */}
+      <div className={css.presets}>
+        <div className={css.presetsTitle}>{t('presets.title')}</div>
+        <div className={css.presetRow}>
+          <select
+            className={css.presetSelect}
+            aria-label={t('presets.selectLabel')}
+            value={activePreset}
+            disabled={presets.length === 0 || !writable}
+            onChange={(event) => { setPickedPreset(event.target.value) }}
+          >
+            {presets.length === 0 && <option value="">{t('presets.empty')}</option>}
+            {presets.map(preset => (
+              <option key={preset.name} value={preset.name}>{preset.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={css.presetButton}
+            disabled={activePreset === '' || !writable}
+            onClick={() => { applyPreset?.(activePreset) }}
+          >
+            {t('presets.apply')}
+          </button>
+          <button
+            type="button"
+            className={css.presetButton}
+            disabled={activePreset === '' || !writable}
+            onClick={deleteActivePreset}
+          >
+            {t('presets.delete')}
+          </button>
+        </div>
+        <div className={css.presetSaveRow}>
+          <input
+            className={css.presetInput}
+            type="text"
+            aria-label={t('presets.nameLabel')}
+            placeholder={t('presets.namePlaceholder')}
+            maxLength={PRESET_NAME_MAX}
+            value={presetName}
+            onChange={(event) => { setPresetName(event.target.value) }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                savePresetFromInput()
+              }
+            }}
+          />
+          <button
+            type="button"
+            className={css.presetButton}
+            disabled={presetName.trim() === '' || !writable}
+            onClick={savePresetFromInput}
+          >
+            {t('presets.save')}
+          </button>
+        </div>
+        <p className={css.presetHint}>{t('presets.hint')}</p>
+      </div>
       <div className={css.enableRow}>
         <div className={css.enableText}>
           <div className={css.title}>{t('enabled.title')}</div>
@@ -136,7 +234,7 @@ export function BeepSettingsSection({ t, useStore, setEnabled, setVolume, previe
                 : (
                   <>
                     <span className={css.customBadge}>{t('custom.badge')}</span>
-                    <span className={css.customPath} title={path}>{path}</span>
+                    <span className={css.customPath} title={path}>{displayPath(path)}</span>
                     <button
                       type="button"
                       className={css.customRestore}

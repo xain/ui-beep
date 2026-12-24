@@ -51,6 +51,43 @@ export const HUM_PATH_FIELD = 'humPath'
 /** Field carrying the custom audio path for the awaiting-input chime. */
 export const CHIME_PATH_FIELD = 'chimePath'
 
+/** Field carrying the named three-voice presets (durable, Host-owned). */
+export const PRESETS_FIELD = 'presets'
+
+/** Longest preset name accepted by the schema and the editor input. */
+export const PRESET_NAME_MAX = 40
+
+/**
+ * Prefix marking an audio path as an asset shipped inside this package:
+ * `bundle:assets/<file>` is resolved against the plugin root by the Host
+ * audio route, so a built-in preset never depends on an absolute path or a
+ * file outside the package.
+ */
+export const BUNDLED_AUDIO_PREFIX = 'bundle:'
+
+/**
+ * One saved preset: the three voices' gains plus their custom audio choices.
+ * The master gain and the enabled/muted switch are deliberately NOT part of a
+ * preset — switching a sound scheme must not change overall loudness or mute
+ * the plugin behind the user's back.
+ */
+export interface BeepPreset {
+  /** Unique, user-chosen preset name. */
+  name: string
+  /** Streaming-output tick gain 0…2. */
+  tickVolume: number
+  /** Working heartbeat hum gain 0…2. */
+  humVolume: number
+  /** Awaiting-input chime gain 0…2. */
+  chimeVolume: number
+  /** Custom audio path for the tick; absent = built-in tone. */
+  tickPath?: string
+  /** Custom audio path for the hum; absent = built-in tone. */
+  humPath?: string
+  /** Custom audio path for the chime; absent = built-in tone. */
+  chimePath?: string
+}
+
 /** Smallest accepted volume (silent). */
 export const VOLUME_MIN = 0
 
@@ -60,6 +97,25 @@ export const VOLUME_MIN = 0
  * user, not the plugin, decides the ceiling.
  */
 export const VOLUME_MAX = 2
+
+/**
+ * Presets shipped with the plugin. `游戏对讲机` is the user's own scheme
+ * (two 8-bit/radio sounds + their gains) with the audio embedded under
+ * `assets/presets/game-walkie-talkie/`; switching applies those three gains
+ * and the two bundled audio paths, leaving the master gain and the mute
+ * switch alone. Users can overwrite, delete or add presets from the Settings
+ * page (the saved list then overrides this default).
+ */
+export const DEFAULT_PRESETS: BeepPreset[] = [
+  {
+    name: '游戏对讲机',
+    tickVolume: 0.29,
+    humVolume: 0,
+    chimeVolume: 1,
+    tickPath: `${BUNDLED_AUDIO_PREFIX}assets/presets/game-walkie-talkie/SFX_UI_Tick_8Bit_01.wav`,
+    chimePath: `${BUNDLED_AUDIO_PREFIX}assets/presets/game-walkie-talkie/SFX_UI_Notify_Radio_01.wav`,
+  },
+]
 
 /** Beeps play when the document has no override. */
 export const DEFAULT_ENABLED = true
@@ -93,6 +149,8 @@ export interface BeepSettings {
   humPath?: string
   /** Custom audio file path for the awaiting-input chime; undefined = built-in tone. */
   chimePath?: string
+  /** Named presets: three-voice audio choices and gains, applied as one scheme. */
+  presets: BeepPreset[]
 }
 
 /**
@@ -110,6 +168,15 @@ export const Config = z.object({
   [TICK_PATH_FIELD]: z.string().required(false).volatile(),
   [HUM_PATH_FIELD]: z.string().required(false).volatile(),
   [CHIME_PATH_FIELD]: z.string().required(false).volatile(),
+  [PRESETS_FIELD]: z.array(z.object({
+    name: z.string().min(1).max(PRESET_NAME_MAX),
+    tickVolume: z.number().min(VOLUME_MIN).max(VOLUME_MAX).default(DEFAULT_VOICE_VOLUME),
+    humVolume: z.number().min(VOLUME_MIN).max(VOLUME_MAX).default(DEFAULT_VOICE_VOLUME),
+    chimeVolume: z.number().min(VOLUME_MIN).max(VOLUME_MAX).default(DEFAULT_VOICE_VOLUME),
+    tickPath: z.string().required(false),
+    humPath: z.string().required(false),
+    chimePath: z.string().required(false),
+  })).default(DEFAULT_PRESETS).volatile(),
 })
 
 /**
@@ -133,6 +200,8 @@ export interface BeepConfig {
   humPath: Volatile<string | undefined>
   /** Custom audio path for the awaiting-input chime; undefined = built-in tone. */
   chimePath: Volatile<string | undefined>
+  /** Named three-voice presets; the Host stores them, the browser page edits them. */
+  presets: Volatile<BeepPreset[]>
 }
 
 /** The Host Config field carrying one voice's custom audio path.
@@ -156,4 +225,5 @@ export const BEEP_SETTINGS_DEFAULTS: BeepSettings = {
   tickVolume: DEFAULT_VOICE_VOLUME,
   humVolume: DEFAULT_VOICE_VOLUME,
   chimeVolume: DEFAULT_VOICE_VOLUME,
+  presets: DEFAULT_PRESETS,
 }

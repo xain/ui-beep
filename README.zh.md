@@ -4,21 +4,14 @@
 
 **dsh-beep** —— 面向 Web 界面的「AI 智能体心跳」声音化插件。它用三种程序化合成的 Web Audio 音色，以细微、不打扰的方式告诉你页面上各智能体正在做什么，无需盯着屏幕：
 
-> **要求 DSH ≥ 0.1.7。** 该版本用「profile 配置表单」取代了 `settingsScope` 服务
-> （及其背后的 `settings.yaml`）——插件的设置**就是它自己的 cordis `Config`**。
-> 0.5.0+ 已改用这套 seam（浏览器端 `configForms`、Host 端 `.volatile()` Config schema）；
-> 0.4.x 及更早版本在 0.1.7+ 上无法激活。
+> **要求 DSH 0.3.0-rc.4+（0.3 线）。** `engines.dsh` 为 `^0.3.0-rc.4`，DSH peer 范围为
+> `>=0.1.7-rc.2 <0.4`。0.3 移除了 `connection.requestRejection`（路由改用 WebServer
+> 默认的 `required` 鉴权）；Cordis 也要求先声明再使用服务，因此客户端 `inject`
+> 增加了 `uiSession.sessionStatus`。
 >
-> 该要求已写入 `peerDependencies`（插件运行时真正读取的 DSH 包 + `cordis`），
-> 因此 Harness 版本不兼容时会在**安装阶段**报 peer 警告，而不是插件静默激活失败。
-> （浏览器模块表的 seed——`dsh-client-store`、`dsh-client-ui-slots`、
-> `dsh-client-ui-primitives`——**刻意不声明**：它们由 web app 在运行时注入，
-> 在 profile 的 `node_modules` 里解析不到。）
->
-> ⚠️ **semver 预发布版本的坑。** `^0.1.7-rc.2` 能匹配 `0.1.7-rc.x` 与正式版
-> `0.1.7`，但**匹配不上未来的 `0.1.8-rc.x`**：semver 规定范围里的预发布版本
-> 只能匹配 `major.minor.patch` 元组相同的版本。DSH 每次发布新的预发布元组时，
-> 这个范围都需要相应放宽。
+> 存在 `engines.dsh` 时 DSH 只检查它（忽略 DSH peer 范围）。浏览器模块表的 seed——
+> `dsh-client-store`、`dsh-client-ui-slots`、`dsh-client-ui-primitives`——特意不声明：
+> 它们由 web app 在运行时注入，在 profile 的 `node_modules` 里解析不到。
 
 > 本包是 [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) 仓库中
 > `ui-beep` 插件的独立可发布分支（MIT）。它使用自带的 `tsconfig.json` 与
@@ -131,6 +124,19 @@ Host config.enabled / *Volume = 仅作初始默认值
 并带试听按钮。100% 即 Web Audio 的标称满幅；超过 100% 的部分是留给用户自己的
 余量——插件不做任何上限限制，拉高滑块的用户自己决定提示音有多响（超过满幅
 可能削波）。默认值保持保守，不会吓到首次使用的用户。
+
+### 预置
+
+**设置 → 提示音** 页新增「预置」区。一套预置记录三路音量与各自的音频选择；应用时把
+音量写入当前浏览器、把音频路径写入 Host。同名保存会覆盖，删除前会确认。预置**不含**
+总音量与启用（静音）开关。预置存在 Host Config 的 `presets` 字段里，同一 profile 的
+各浏览器看到同一份列表。
+
+插件内置一套默认预置 **游戏对讲机**：输出音 29% 使用
+`assets/presets/game-walkie-talkie/SFX_UI_Tick_8Bit_01.wav`，工作音 0% 使用合成音，
+等待音 100% 使用 `assets/presets/game-walkie-talkie/SFX_UI_Notify_Radio_01.wav`。
+音频路径可用 `bundle:<相对插件根目录的路径>` 引用包内资源，也可用绝对用户路径。
+保存或删除预置后，以用户保存的列表为准，覆盖此默认值。
 
 > **内部节奏不可配置。** 心跳周期（4 秒）、复响延迟（10 秒 / 30 秒）与流式暂停
 > 窗口（1.5 秒）是 watcher 内部的默认值；0.5.0 之前它们是行配置项，现在刻意

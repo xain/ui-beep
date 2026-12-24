@@ -12,6 +12,7 @@ describe('createBeepSettingsRowStore', () => {
       tickVolume: DEFAULT_VOICE_VOLUME,
       humVolume: DEFAULT_VOICE_VOLUME,
       chimeVolume: DEFAULT_VOICE_VOLUME,
+      presets: [],
       ready: false,
       writable: false,
     })
@@ -42,6 +43,7 @@ describe('createBeepSettingsRowStore', () => {
       humVolume: 0.6,
       chimeVolume: 0.8,
       tickPath: '/music/tick.wav',
+      presets: [],
       ready: true,
       writable: true,
     })
@@ -72,6 +74,7 @@ describe('createBeepSettingsRowStore', () => {
       tickVolume: 0.4,
       humVolume: 0.6,
       chimeVolume: 0.8,
+      presets: [],
       ready: false,
       writable: false,
     })
