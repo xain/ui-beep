@@ -32,8 +32,8 @@ export {
   type BrowseEntry, type BrowseListing,
 } from './host.ts'
 
-/** Required host services: the web server and the connection trust fence. */
-export const inject = ['webServer', 'connection']
+/** Required host services: the web server (its own auth admission protects the routes). */
+export const inject = ['webServer']
 
 /**
  * Claim the plugin's settings presentation and mount the custom-audio routes.

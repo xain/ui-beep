@@ -16,6 +16,11 @@
  *   whole filesystem is browsable (rooted at `/` or the drive root); hidden
  *   (dotfile) entries and system directories are skipped, so the picker shows
  *   only ordinary user-browsable folders and audio files.
+ *
+ * Both routes register with `auth: 'required'`: DSH's WebServer applies the
+ * Host/Origin fence and credential check before a handler runs. Older DSH
+ * releases made plugins repeat that check through
+ * `ctx.connection.requestRejection`, which 0.3 removed.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -23,7 +28,6 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { dirname, isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
-import type {} from '@deepseek-ai/dsh-client-connection'
 import { voicePathField, type BeepConfig, type BeepVoice } from './beep-settings.ts'
 
 /** Route prefixes owned by this plugin. */
@@ -114,19 +118,6 @@ function isSystemDirectory(name: string): boolean {
 function filesystemRoot(): string {
   // On Windows, an empty root path means the current drive's root.
   return process.platform === 'win32' ? dirname(process.cwd().split('\\')[0] + '\\') : '/'
-}
-
-/**
- * Reject an untrusted/unauthenticated request; true when it was rejected.
- * Mirrors the open-in-app pattern: the connection service applies the
- * host/origin fence then the browser authentication.
- */
-function rejected(ctx: Context, req: IncomingMessage, res: ServerResponse): boolean {
-  const rejection = ctx.connection.requestRejection(req)
-  if (rejection === undefined) return false
-  res.statusCode = rejection
-  res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
-  return true
 }
 
 /** Send a JSON response. */
@@ -301,17 +292,19 @@ function ancestryCrumbs(target: string): string[] {
 
 /**
  * Register the audio and browse routes on the host web server.
- * @param ctx - host context (must provide `webServer` and `connection`).
+ * @param ctx - host context (must provide `webServer`).
  * @param config - the validated live plugin Config (audio paths are read per request).
  */
 export function registerBeepRoutes(ctx: Context, config: BeepConfig): void {
+  // No explicit `auth` policy: DSH's route default is `required` (a live,
+  // authenticated Peer), applied by WebServer before the handler runs. The
+  // plugin's build-time types are the 0.1.x ones, where that option is absent.
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: AUDIO_ROUTE_PREFIX,
     handler: (req, res) => {
-      if (rejected(ctx, req, res)) return
       const pathname = new URL(String(req.url), 'http://localhost').pathname
-      void handleAudio(config, req, res, pathname)
+      return handleAudio(config, req, res, pathname)
     },
   }), 'ui-beep: GET /ui-beep/audio/:voice')
 
@@ -319,9 +312,8 @@ export function registerBeepRoutes(ctx: Context, config: BeepConfig): void {
     kind: 'exact',
     path: BROWSE_ROUTE,
     handler: (req, res) => {
-      if (rejected(ctx, req, res)) return
       const requestUrl = new URL(String(req.url), 'http://localhost')
-      void handleBrowse(req, res, requestUrl)
+      return handleBrowse(req, res, requestUrl)
     },
   }), 'ui-beep: GET /ui-beep/browse')
 }

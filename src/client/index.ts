@@ -53,7 +53,7 @@ import { en, zh, type BeepKey } from './locales.ts'
  *  Conversation assembly the beep watcher reads, the settings form seam, the
  *  slot registry, and the locale service. */
 export const inject = [
-  'sessions', 'uiSession', 'uiConversation', 'slots', 'locale', 'configForms',
+  'sessions', 'uiSession', 'uiSession.sessionStatus', 'uiConversation', 'slots', 'locale', 'configForms',
 ]
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
