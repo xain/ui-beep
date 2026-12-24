@@ -6,7 +6,7 @@
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 import {
   DEFAULT_ENABLED, DEFAULT_MASTER_VOLUME, DEFAULT_VOICE_VOLUME,
-  type BeepSettings,
+  type BeepPreset, type BeepSettings,
 } from '../beep-settings.ts'
 import type { LocalBeepSettings } from './local-store.ts'
 
@@ -32,6 +32,8 @@ export interface BeepSettingsRowState {
   humPath?: string
   /** Custom audio path for the awaiting-input chime; undefined = built-in tone. */
   chimePath?: string
+  /** The Host-owned named presets, mirrored for the preset controls. */
+  presets: BeepPreset[]
   /** Whether the section is ready (a resolved scope value stands). */
   ready: boolean
   /** Whether the Host document accepts writes; memory mode never does. */
@@ -60,6 +62,7 @@ function initialRowState(): BeepSettingsRowState {
     tickVolume: DEFAULT_VOICE_VOLUME,
     humVolume: DEFAULT_VOICE_VOLUME,
     chimeVolume: DEFAULT_VOICE_VOLUME,
+    presets: [],
     ready: false,
     writable: false,
   }
@@ -84,6 +87,9 @@ export function createBeepSettingsRowStore(): EngineStoreHandle<BeepSettingsRowS
         draft.humVolume = local.humVolume
         draft.chimeVolume = local.chimeVolume
         if (section === undefined) return
+        // Presets are Host-owned: mirror the resolved list (copy so the store
+        // never hands out the form snapshot's frozen array).
+        draft.presets = [...(section.presets ?? [])]
         // Custom audio paths stay Host-owned.
         if (section.tickPath === undefined) delete draft.tickPath
         else draft.tickPath = section.tickPath

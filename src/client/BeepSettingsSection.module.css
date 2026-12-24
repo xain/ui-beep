@@ -175,3 +175,85 @@
   color: var(--dsw-alias-label-caption);
   cursor: default;
 }
+
+/* Preset block: named three-voice schemes, above the enable switch. */
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.presetsTitle {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.presetRow,
+.presetSaveRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presetSelect,
+.presetInput {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.presetSelect:focus-visible,
+.presetInput:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.presetSelect:disabled {
+  color: var(--dsw-alias-label-caption);
+}
+
+.presetInput::placeholder {
+  color: var(--dsw-alias-label-caption);
+}
+
+.presetButton {
+  flex: none;
+  padding: 4px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+.presetButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.presetButton:disabled {
+  color: var(--dsw-alias-label-caption);
+  cursor: default;
+}
+
+.presetHint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
