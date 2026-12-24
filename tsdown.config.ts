@@ -61,7 +61,14 @@ function styleInjectionModule(
   const source = [
     `const css = ${JSON.stringify(css)};`,
     `const tagId = ${JSON.stringify(`${id}/${basename(fileId)}`)};`,
-    'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
+    // Replace this module's previous tag instead of skipping when one exists.
+    // A rebuilt bundle gets new CSS-module class hashes (hash is part of the
+    // class name), so a hot reload MUST swap the old stylesheet out; keeping
+    // it leaves every element unstyled.
+    'if (typeof document !== \'undefined\') {',
+    '  for (const old of document.querySelectorAll(\'style[data-plugin-css]\')) {',
+    '    if (old.getAttribute(\'data-plugin-css\') === tagId) old.remove();',
+    '  }',
     '  const tag = document.createElement(\'style\');',
     `  tag.dataset.plugin = ${JSON.stringify(id)};`,
     '  tag.dataset.pluginCss = tagId;',
