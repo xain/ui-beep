@@ -58,6 +58,14 @@ export const PRESETS_FIELD = 'presets'
 export const PRESET_NAME_MAX = 40
 
 /**
+ * Prefix marking an audio path as an asset shipped inside this package:
+ * `bundle:assets/<file>` is resolved against the plugin root by the Host
+ * audio route, so a built-in preset never depends on an absolute path or a
+ * file outside the package.
+ */
+export const BUNDLED_AUDIO_PREFIX = 'bundle:'
+
+/**
  * One saved preset: the three voices' gains plus their custom audio choices.
  * The master gain and the enabled/muted switch are deliberately NOT part of a
  * preset — switching a sound scheme must not change overall loudness or mute
@@ -89,6 +97,25 @@ export const VOLUME_MIN = 0
  * user, not the plugin, decides the ceiling.
  */
 export const VOLUME_MAX = 2
+
+/**
+ * Presets shipped with the plugin. `游戏对讲机` is the user's own scheme
+ * (two 8-bit/radio sounds + their gains) with the audio embedded under
+ * `assets/presets/game-walkie-talkie/`; switching applies those three gains
+ * and the two bundled audio paths, leaving the master gain and the mute
+ * switch alone. Users can overwrite, delete or add presets from the Settings
+ * page (the saved list then overrides this default).
+ */
+export const DEFAULT_PRESETS: BeepPreset[] = [
+  {
+    name: '游戏对讲机',
+    tickVolume: 0.29,
+    humVolume: 0,
+    chimeVolume: 1,
+    tickPath: `${BUNDLED_AUDIO_PREFIX}assets/presets/game-walkie-talkie/SFX_UI_Tick_8Bit_01.wav`,
+    chimePath: `${BUNDLED_AUDIO_PREFIX}assets/presets/game-walkie-talkie/SFX_UI_Notify_Radio_01.wav`,
+  },
+]
 
 /** Beeps play when the document has no override. */
 export const DEFAULT_ENABLED = true
@@ -149,7 +176,7 @@ export const Config = z.object({
     tickPath: z.string().required(false),
     humPath: z.string().required(false),
     chimePath: z.string().required(false),
-  })).default([]).volatile(),
+  })).default(DEFAULT_PRESETS).volatile(),
 })
 
 /**
@@ -198,5 +225,5 @@ export const BEEP_SETTINGS_DEFAULTS: BeepSettings = {
   tickVolume: DEFAULT_VOICE_VOLUME,
   humVolume: DEFAULT_VOICE_VOLUME,
   chimeVolume: DEFAULT_VOICE_VOLUME,
-  presets: [],
+  presets: DEFAULT_PRESETS,
 }

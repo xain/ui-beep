@@ -11,7 +11,7 @@ import type {
   InjectFace, PropsLocale, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BeepVoice } from './audio.ts'
-import { PRESET_NAME_MAX } from '../beep-settings.ts'
+import { BUNDLED_AUDIO_PREFIX, PRESET_NAME_MAX } from '../beep-settings.ts'
 import type { BeepKey } from './locales.ts'
 import type { createBeepSettingsRowStore } from './settings-store.ts'
 import { AudioFileBrowser } from './AudioFileBrowser.tsx'
@@ -98,6 +98,13 @@ export function BeepSettingsSection({
     if (!window.confirm(`${t('presets.deleteConfirm')}「${activePreset}」？`)) return
     deletePreset?.(activePreset)
     setPickedPreset('')
+  }
+  // A bundled preset points at an asset inside the plugin; show its file name
+  // with a "Built-in" badge instead of the raw `bundle:` token.
+  const displayPath = (path: string): string => {
+    if (!path.startsWith(BUNDLED_AUDIO_PREFIX)) return path
+    const relative = path.slice(BUNDLED_AUDIO_PREFIX.length)
+    return `${t('custom.bundled')} · ${relative.slice(relative.lastIndexOf('/') + 1)}`
   }
   const voiceVolume = (voice: BeepVoice): number =>
     voice === 'tick' ? state.tickVolume : voice === 'hum' ? state.humVolume : state.chimeVolume
@@ -227,7 +234,7 @@ export function BeepSettingsSection({
                 : (
                   <>
                     <span className={css.customBadge}>{t('custom.badge')}</span>
-                    <span className={css.customPath} title={path}>{path}</span>
+                    <span className={css.customPath} title={path}>{displayPath(path)}</span>
                     <button
                       type="button"
                       className={css.customRestore}

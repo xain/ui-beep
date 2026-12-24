@@ -25,10 +25,32 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { dirname, isAbsolute } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
-import { voicePathField, type BeepConfig, type BeepVoice } from './beep-settings.ts'
+import {
+  BUNDLED_AUDIO_PREFIX, voicePathField, type BeepConfig, type BeepVoice,
+} from './beep-settings.ts'
+
+/** Root directory of this plugin package (`lib/..` once built). */
+const PLUGIN_ROOT = fileURLToPath(new URL('../', import.meta.url))
+
+/**
+ * Resolve one stored audio path. `bundle:<relative>` names an audio file
+ * shipped inside this package and is resolved against the package root, so a
+ * built-in preset works wherever the package is installed. Every other value
+ * is a user-chosen path used as-is (the browse route only returns absolute
+ * paths). A malformed bundle reference resolves to undefined (the voice falls
+ * back to its synthesized tone).
+ */
+export function resolveAudioPath(stored: string): string | undefined {
+  if (!stored.startsWith(BUNDLED_AUDIO_PREFIX)) return stored
+  const relative = stored.slice(BUNDLED_AUDIO_PREFIX.length).replace(/\\/g, '/')
+  if (relative.length === 0 || relative.startsWith('/')) return undefined
+  if (relative.split('/').some(segment => segment === '' || segment === '..' || segment === '.')) return undefined
+  return join(PLUGIN_ROOT, relative)
+}
 
 /** Route prefixes owned by this plugin. */
 export const AUDIO_ROUTE_PREFIX = '/ui-beep/audio'
@@ -144,7 +166,8 @@ function sendMethodNotAllowed(res: ServerResponse, allowed: string): void {
 function configuredAudioPath(config: BeepConfig, voice: BeepVoice): string | undefined {
   const field = voicePathField(voice) as keyof BeepConfig
   const value = config[field]?.get()
-  return typeof value === 'string' && value.length > 0 ? value : undefined
+  if (typeof value !== 'string' || value.length === 0) return undefined
+  return resolveAudioPath(value)
 }
 
 /**
